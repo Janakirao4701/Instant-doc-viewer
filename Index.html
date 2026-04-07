@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Instant Doc Viewer</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23166534'/><path d='M32 12 L32 38 M20 28 L32 42 L44 28' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/><rect x='16' y='46' width='32' height='5' rx='2.5' fill='white'/></svg>">
+<script src="https://unpkg.com/jszip/dist/jszip.min.js"></script>
+<script src="https://unpkg.com/docx-preview@0.3.7/dist/docx-preview.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Calibri, sans-serif; background: #e8e8e8; min-height: 100vh; display: flex; flex-direction: column; }
+
+  #drop-zone {
+    border: 3px dashed #aaa;
+    border-radius: 12px;
+    margin: 20px 20px 10px;
+    padding: 20px;
+    text-align: center;
+    background: white;
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  #drop-zone.dragover { border-color: #166534; background: #f0fdf4; }
+  #drop-zone p { color: #888; font-size: 15px; }
+  #drop-zone input { display: none; }
+
+  #docx-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 0 40px;
+    display: none;
+  }
+
+  /* Each page as a separate white sheet */
+  #docx-container .docx-wrapper {
+    background: transparent !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 24px !important;
+  }
+
+  #docx-container .docx-wrapper > section.docx {
+    background: white !important;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.18) !important;
+    margin: 0 !important;
+    border-radius: 2px !important;
+    page-break-after: always !important;
+  }
+
+  #pdf-container {
+    flex: 1;
+    margin: 0 20px 20px;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    display: none;
+  }
+  #pdf-container iframe {
+    width: 100%;
+    height: 88vh;
+    border: none;
+    border-radius: 12px;
+  }
+</style>
+</head>
+<body>
+
+<div id="drop-zone" onclick="document.getElementById('file-input').click()">
+  <p>⬇ Drop your <strong>.docx</strong> or <strong>.pdf</strong> file here — drop again to reload</p>
+  <input type="file" id="file-input" accept=".docx,.pdf">
+</div>
+
+<div id="docx-container"></div>
+<div id="pdf-container"><iframe id="pdf-frame"></iframe></div>
+
+<script>
+  const dropZone = document.getElementById('drop-zone');
+  const docxContainer = document.getElementById('docx-container');
+  const pdfContainer = document.getElementById('pdf-container');
+  const pdfFrame = document.getElementById('pdf-frame');
+  const fileInput = document.getElementById('file-input');
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) loadFile(file);
+  });
+
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) loadFile(e.target.files[0]);
+  });
+
+  function loadFile(file) {
+    const name = file.name.toLowerCase();
+    docxContainer.style.display = 'none';
+    pdfContainer.style.display = 'none';
+    docxContainer.innerHTML = '';
+
+    if (name.endsWith('.pdf')) {
+      const url = URL.createObjectURL(file);
+      pdfFrame.src = url;
+      pdfContainer.style.display = 'block';
+
+    } else if (name.endsWith('.docx')) {
+      file.arrayBuffer().then(buffer => {
+        docxContainer.style.display = 'block';
+        docx.renderAsync(buffer, docxContainer, null, {
+          className: 'docx',
+          inWrapper: true,
+          ignoreWidth: false,
+          ignoreHeight: false,
+          ignoreFonts: false,
+          breakPages: true,
+          ignoreLastRenderedPageBreak: false,
+          experimental: true,
+          trimXmlDeclaration: true,
+          useBase64URL: true,
+          renderHeaders: true,
+          renderFooters: true,
+          renderFootnotes: true,
+          renderEndnotes: true,
+        }).catch(err => alert('Error rendering docx: ' + err));
+      });
+
+    } else {
+      alert('Please drop a .docx or .pdf file');
+    }
+  }
+</script>
+</body>
+</html>
